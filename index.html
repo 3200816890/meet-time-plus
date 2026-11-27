@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="收集组员日程、比较会议候选，并把确认的会议导出到日历。">
+  <meta name="theme-color" content="#eff6f3">
+  <title>约个时间进阶版 · 小组会议排期</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <script src="./schedule.js" defer></script>
+  <script src="./planning.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body id="top">
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#top" aria-label="约个时间首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>约个时间<span class="edition">进阶版</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span id="save-state" class="save-state" role="status"></span>
+        <button id="toggle-demo" class="button button--outline" type="button">查看演示</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-text">
+        <h1 id="page-title">小组会议排期</h1>
+        <p>收集组员日程，比较可约时间，把选定的会议加到日历。</p>
+      </div>
+      <div class="week-control">
+        <label for="week-date">计划周</label>
+        <input id="week-date" type="date" min="1900-01-01" max="2099-12-31" required aria-describedby="week-range">
+        <p id="week-range"></p>
+      </div>
+    </section>
+
+    <div id="demo-note" class="demo-note" hidden>
+      <p id="demo-description">演示模式 · 三位虚构组员的日程已填好。</p>
+      <button id="demo-conflict" class="button button--outline button--compact" type="button">体验冲突场景</button>
+    </div>
+
+    <div class="planner">
+      <section class="panel members-panel" aria-labelledby="members-title">
+        <div class="panel-heading">
+          <h2 id="members-title">成员日程</h2>
+          <button id="add-member" class="button button--outline button--compact" type="button">
+            <span class="plus" aria-hidden="true"></span>添加成员
+          </button>
+        </div>
+        <ul id="member-list" class="member-list" aria-label="选择成员"></ul>
+        <div class="exchange-entry">
+          <button id="open-exchange" class="button button--soft" type="button">收发成员日程</button>
+          <p id="exchange-summary" role="status"></p>
+        </div>
+        <p id="no-members" class="quiet-message" hidden>添加一位成员即可开始录入日程。</p>
+
+        <div id="member-editor" class="member-editor" hidden>
+          <div class="editor-heading">
+            <h3 id="editor-title"></h3>
+            <div class="editor-actions">
+              <button id="rename-member" class="text-button" type="button">改名</button>
+              <button id="remove-member" class="text-button text-button--danger" type="button">移除</button>
+            </div>
+          </div>
+          <div class="slot-actions">
+            <button id="add-slot" class="button button--soft" type="button">
+              <span class="plus" aria-hidden="true"></span>添加时段
+            </button>
+            <button id="import-courses" class="button button--outline" type="button">导入课表</button>
+            <input id="course-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p id="import-status" class="import-status" role="status" hidden></p>
+          <ul id="slot-list" class="slot-list" aria-label="忙碌时段"></ul>
+          <p id="no-slots" class="quiet-message slot-empty" hidden>暂无忙碌时段</p>
+          <div id="confirm-box" class="confirm-box">
+            <p id="confirm-help">填好后请确认。若这一周都方便，可以直接确认。</p>
+            <button id="confirm-member" class="button button--primary" type="button">确认日程</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel matches-panel" aria-labelledby="matches-title">
+        <div class="panel-heading">
+          <h2 id="matches-title">共同空档</h2>
+          <p id="match-status" class="match-status" role="status"></p>
+        </div>
+
+        <form id="preferences" class="preferences">
+          <fieldset class="range-field">
+            <legend>每天查找</legend>
+            <div class="range-inputs">
+              <input id="range-start" type="time" step="60" required aria-label="最早时间">
+              <span aria-hidden="true">至</span>
+              <input id="range-end" type="time" step="60" required aria-label="最晚时间">
+            </div>
+          </fieldset>
+          <label class="length-field" for="minimum-length">
+            <span>最短时长</span>
+            <select id="minimum-length">
+              <option value="30">30 分钟</option>
+              <option value="45">45 分钟</option>
+              <option value="60">60 分钟</option>
+              <option value="90">90 分钟</option>
+              <option value="120">120 分钟</option>
+            </select>
+          </label>
+          <label class="weekend-field">
+            <input id="include-weekend" type="checkbox">
+            包含周末
+          </label>
+        </form>
+        <p id="range-error" class="field-error" role="alert" hidden></p>
+
+        <section class="candidate-section" aria-labelledby="candidate-title">
+          <div class="candidate-heading">
+            <h3 id="candidate-title">会议候选</h3>
+            <label class="candidate-order" for="candidate-order">
+              <span>排序</span>
+              <select id="candidate-order">
+                <option value="earliest">最早能约</option>
+                <option value="roomy">前后留缓冲</option>
+              </select>
+            </label>
+          </div>
+          <p id="candidate-description" class="candidate-description" role="status"></p>
+          <ul id="candidate-list" class="candidate-list"></ul>
+        </section>
+
+        <div id="weekly-timeline" class="timeline" aria-label="忙碌时间与空档一览">
+          <div class="timeline-axis" aria-hidden="true">
+            <div></div><div id="axis-values" class="axis-values"></div>
+          </div>
+          <div id="timeline-rows"></div>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="legend-busy"></i>有成员忙碌</span>
+          <span><i class="legend-free"></i>满足时长的空档</span>
+        </div>
+
+        <div class="results">
+          <div class="results-heading">
+            <h3>可约时段</h3>
+            <button id="copy-results" class="button button--outline button--compact" type="button" disabled>复制全部</button>
+          </div>
+          <div id="result-empty" class="result-empty">
+            <span class="result-icon" aria-hidden="true"></span>
+            <div>
+              <strong id="result-title"></strong>
+              <p id="result-description"></p>
+            </div>
+          </div>
+          <ul id="result-list" class="result-list" aria-label="满足时长的共同空档" hidden></ul>
+          <p id="copy-status" class="copy-status" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="shell footer">
+    <p>约个时间进阶版</p>
+    <p>在浏览器计算日程，通过文件收发。</p>
+  </footer>
+
+  <dialog id="member-dialog" aria-labelledby="member-dialog-title">
+    <form id="member-form">
+      <h2 id="member-dialog-title">添加成员</h2>
+      <label for="member-name">昵称</label>
+      <input id="member-name" type="text" maxlength="16" placeholder="例如 小组成员 A" required autofocus>
+      <p id="name-error" class="field-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button--outline" data-close type="button">取消</button>
+        <button class="button button--primary" type="submit">保存成员</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="slot-dialog" aria-labelledby="slot-dialog-title">
+    <form id="slot-form">
+      <h2 id="slot-dialog-title">添加忙碌时段</h2>
+      <label for="slot-day">星期</label>
+      <select id="slot-day"></select>
+      <div class="slot-time-fields">
+        <label for="slot-start">开始时间<input id="slot-start" type="time" step="60" required></label>
+        <label for="slot-end">结束时间<input id="slot-end" type="time" step="60" required></label>
+      </div>
+      <label for="slot-label">备注 <span class="optional">选填</span></label>
+      <input id="slot-label" type="text" maxlength="40" placeholder="例如 数据库课">
+      <p id="slot-error" class="field-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="delete-slot" class="text-button text-button--danger dialog-delete" type="button" hidden>删除时段</button>
+        <button class="button button--outline" data-close type="button">取消</button>
+        <button class="button button--primary" type="submit">保存时段</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="remove-dialog" aria-labelledby="remove-dialog-title">
+    <form id="remove-form">
+      <h2 id="remove-dialog-title">移除成员</h2>
+      <p id="remove-description"></p>
+      <div class="dialog-actions">
+        <button class="button button--outline" data-close type="button" autofocus>取消</button>
+        <button class="button button--danger" type="submit">确认移除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="copy-dialog" aria-labelledby="copy-dialog-title">
+    <form>
+      <h2 id="copy-dialog-title">复制结果</h2>
+      <label for="copy-text">长按或使用系统的复制快捷键。</label>
+      <textarea id="copy-text" rows="7" readonly></textarea>
+      <div class="dialog-actions">
+        <button class="button button--primary" data-close type="button">完成</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="exchange-dialog" aria-labelledby="exchange-title">
+    <div class="dialog-body">
+      <h2 id="exchange-title">收发成员日程</h2>
+      <p id="exchange-member"></p>
+      <div class="exchange-actions">
+        <button id="export-member" class="button button--primary" type="button">导出选中成员</button>
+        <button id="import-member" class="button button--outline" type="button">导入成员文件</button>
+        <button id="sample-member" class="button button--outline" type="button" hidden>下载示例成员文件</button>
+        <input id="member-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="exchange-help">组员确认日程后可导出 JSON 发给组织者。文件包含昵称、计划周和忙碌时段。</p>
+      <p id="exchange-status" class="field-error" role="status" hidden></p>
+      <div id="exchange-review" class="exchange-review" hidden>
+        <p id="exchange-review-text"></p>
+        <button id="apply-member" class="button button--primary" type="button">加入计划</button>
+      </div>
+      <div class="dialog-actions">
+        <button class="button button--outline" type="button" data-close>关闭</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="meeting-dialog" aria-labelledby="meeting-dialog-title">
+    <form id="meeting-form">
+      <h2 id="meeting-dialog-title">安排会议</h2>
+      <p id="meeting-when" class="meeting-when"></p>
+      <label for="meeting-name">会议名称</label>
+      <input type="text" id="meeting-name" required maxlength="80" value="小组讨论">
+      <label class="meeting-field" for="meeting-location">地点或线上会议链接</label>
+      <input type="text" id="meeting-location" maxlength="180" placeholder="选填">
+      <p id="meeting-status" role="status"></p>
+      <div class="dialog-actions meeting-actions">
+        <button class="button button--outline" type="button" data-close>关闭</button>
+        <button id="copy-meeting" class="button button--outline" type="button">复制通知</button>
+        <button class="button button--primary" type="submit">下载日历文件</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="candidate-template">
+    <li class="candidate-row">
+      <div class="candidate-info">
+        <p class="candidate-day"></p>
+        <strong class="candidate-time"></strong>
+        <p class="candidate-reason"></p>
+      </div>
+      <button class="button button--outline button--compact candidate-select" type="button">安排会议</button>
+    </li>
+  </template>
+
+  <template id="member-template">
+    <li>
+      <button class="member-row" type="button" aria-pressed="false">
+        <span class="avatar" aria-hidden="true"></span>
+        <span class="member-name"></span>
+        <span class="member-state"></span>
+      </button>
+    </li>
+  </template>
+
+  <template id="slot-template">
+    <li class="slot-row">
+      <div>
+        <strong class="slot-range"></strong>
+        <span class="slot-note"></span>
+      </div>
+      <button class="text-button slot-edit" type="button">编辑</button>
+    </li>
+  </template>
+
+  <template id="timeline-template">
+    <div class="timeline-row">
+      <p class="timeline-day"><strong></strong><span></span></p>
+      <div class="timeline-track" role="img"></div>
+    </div>
+  </template>
+
+  <template id="result-template">
+    <li class="result-row">
+      <p class="result-day"></p>
+      <strong class="result-time"></strong>
+      <span class="result-length"></span>
+      <button class="text-button result-copy" type="button">复制</button>
+    </li>
+  </template>
+
+  <noscript><p class="noscript">启用 JavaScript 后即可使用日程匹配。</p></noscript>
+</body>
+</html>
